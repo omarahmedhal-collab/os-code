@@ -42,52 +42,65 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
-    if (fd == -1) {
+    int listener = socket(AF_INET, SOCK_STREAM, 0);
+    if (listener == -1) {
         cerr << "Could not create socket.\n";
         return 1;
     }
 
-    sockaddr_in server{};
-    server.sin_family = AF_INET;
-    server.sin_port = htons(port);
-    server.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    int reuse = 1;
+    setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
 
-    if (connect(fd, (sockaddr*)&server, sizeof(server)) == -1) {
-        cerr << "Could not connect to the server.\n";
-        close(fd);
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_port = htons(port);
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+    if (bind(listener, (sockaddr*)&address, sizeof(address)) == -1 ||
+        listen(listener, 1) == -1) {
+        cerr << "Could not listen on port " << port << endl;
+        close(listener);
+        return 1;
+    }
+
+    cout << "Waiting for client on port " << port << endl;
+    int client = accept(listener, nullptr, nullptr);
+    close(listener);
+    if (client == -1) {
+        cerr << "Could not accept connection.\n";
         return 1;
     }
 
     char message[SIZE];
-    cout << "Password: ";
-    if (!cin.getline(message, SIZE) || !sendMessage(fd, message) ||
-        !receiveMessage(fd, message)) {
-        close(fd);
+    if (!receiveMessage(client, message)) {
+        close(client);
         return 1;
     }
 
-    cout << message << endl;
-    if (strcmp(message, "Correct Password") != 0) {
-        close(fd);
+    if (strcmp(message, "pass") != 0) {
+        sendMessage(client, "Incorrect Password");
+        close(client);
         return 0;
     }
+    if (!sendMessage(client, "Correct Password")) {
+        close(client);
+        return 1;
+    }
 
-    // Client sends first, then waits for the reply.
-    while (true) {
+    // Server receives first, then replies.
+    while (receiveMessage(client, message)) {
+        cout << "Client: " << message << endl;
+        if (strcmp(message, "bye") == 0) break;
+        if (strcmp(message, "exit") ==0) break;
+
         cout << "You: ";
         if (!cin.getline(message, SIZE)) break;
-        if (!sendMessage(fd, message)) break;
-        if (strcmp(message, "bye") == 0) break;
-        if (strcmp(message, "exit") == 0) break;
-
-        if (!receiveMessage(fd, message)) break;
-        cout << "Server: " << message << endl;
+        if (!sendMessage(client, message)) break;
         if (strcmp(message, "bye") == 0) break;
         if (strcmp(message, "exit") == 0) break;
     }
 
-    close(fd);
+    close(client);
     cout << "Chat closed.\n";
     return 0;
 }

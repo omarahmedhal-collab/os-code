@@ -8,15 +8,14 @@ A C++ socket programming exercise for a password-protected, two-way terminal cha
 
 The supplied screenshot shows an incorrect password being rejected, a successful login, a message exchange, and the chat closing.
 
-## Current source status
+## Client and server
 
-The files [client.cpp](client.cpp) and [server.cpp](server.cpp) currently contain the same client implementation. A listening server implementation is needed to reproduce the complete session shown above. The source files have been renamed with `.cpp` extensions; their code is unchanged.
+The files [client.cpp](client.cpp) and [server.cpp](server.cpp) implement the two sides of the chat. The server listens on `127.0.0.1`, accepts one client, and checks the password `pass`. After login, the client sends the first message and the two programs take turns sending and receiving.
 
 ## Requirements
 
 - Linux with POSIX sockets.
 - A C++ compiler with C++11 support, such as `g++`.
-- A compatible server listening on the same computer.
 
 ## Compilation
 
@@ -48,7 +47,7 @@ Run `client.out` second in another separate terminal:
 ./client.out 8080
 ```
 
-1. Enter the password expected by the server.
+1. Enter `pass` at the client's `Password:` prompt. Any other password is rejected.
 2. After `Correct Password` appears, type a message at the `You:` prompt.
 3. Wait for the server's reply before sending the next message.
 4. Send `bye` or `exit` to close the chat. The same messages from the server also close the connection.
@@ -57,4 +56,4 @@ Both programs must use the same port, from `1` to `65535`. The client currently 
 
 ## Server protocol
 
-A compatible server must accept a TCP connection and exchange messages terminated by a null byte (`\0`). It receives the password first and replies with `Correct Password` to allow the chat to continue. After login, the client sends first and then waits for a reply. The client's message buffer is 1024 bytes, including the final null byte.
+The server accepts a TCP connection and both programs exchange messages terminated by a null byte (`\0`). It receives the password first and replies with `Correct Password` to allow the chat to continue, or `Incorrect Password` before closing the connection. After login, the client sends first and then waits for a reply. Each program's message buffer is 1024 bytes, including the final null byte.
