@@ -1,4 +1,4 @@
 /build/
 /*.out
-/milestone3/*.out
-__pycache__/
+/milestone3/client
+/milestone3/server

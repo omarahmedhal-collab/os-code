@@ -1,69 +1,116 @@
 # Milestone 3: encrypted TCP chat
 
-This milestone extends Milestone 2. The original [client](../client.cpp) and [server](../server.cpp) remain at the repository root; this directory contains the new version.
+This builds on Milestone 2. The original [client.cpp](../client.cpp) and [server.cpp](../server.cpp) remain at the repository root. This milestone contains just [client.cpp](client.cpp), [server.cpp](server.cpp), and this README.
 
-## Files to submit
+## Requirements
 
-- [client.cpp](client.cpp): client connection, console input and encrypted messages.
-- [server.cpp](server.cpp): server connection, authentication and chat permissions.
-- [security.h](security.h): manually implemented cipher and shared socket/input helpers. Keep it beside both source files when compiling.
-- [REPORT.md](REPORT.md): design, encryption explanation, discussion notes and test evidence.
+- Linux with POSIX sockets and `g++`.
+- Both terminals on the same computer, using the same port.
 
-No encryption library or third-party C++ library is used. The only standard/system headers included are from the coursework's accepted list. The [tests](tests/) and [GitHub workflow](../.github/workflows/milestone3.yml) are development tools, not dependencies of the submitted programs.
+Each source file includes its own encryption and socket functions, so it compiles independently. Only the coursework's accepted headers are used: `<iostream>`, `<cstring>`, `<stdlib.h>`, `<unistd.h>`, `<arpa/inet.h>`, and `<sys/socket.h>`.
 
-## Compile on Linux
+## Compilation
 
-Use a Linux terminal or an installed WSL Linux distribution with `g++`. Windows PowerShell alone cannot compile these POSIX socket programs.
-
-From the repository root:
+Open a Linux terminal inside this milestone's directory:
 
 ```bash
-mkdir -p build/milestone3
-g++ -std=c++11 -Wall -Wextra -Wpedantic -Werror milestone3/server.cpp -o build/milestone3/server.out
-g++ -std=c++11 -Wall -Wextra -Wpedantic -Werror milestone3/client.cpp -o build/milestone3/client.out
+cd milestone3
 ```
 
-Alternatively, inside this directory:
+Compile the server:
 
 ```bash
-g++ -std=c++11 server.cpp -o server.out
-g++ -std=c++11 client.cpp -o client.out
+g++ server.cpp -o server
 ```
 
-## Run in two Linux terminals
-
-Start the server from the repository root:
+Compile the client:
 
 ```bash
-./build/milestone3/server.out 8080
+g++ client.cpp -o client
+```
+
+## Run
+
+Start the server in one terminal:
+
+```bash
+./server 8080
 ```
 
 Start the client in a second terminal:
 
 ```bash
-./build/milestone3/client.out 8080
+./client 8080
 ```
 
-1. At the client, enter `LOGIN` and press Enter.
-2. At `Password:`, enter `pass`. The server replies `Correct Password`. A wrong password produces `Wrong Password` and closes the connection.
-3. Type `Hello` at the client. The server prints the encrypted value `050C00091C` and the decrypted `Hello`.
-4. Type a reply in the server terminal. The client also prints its encrypted and decrypted forms. Either side may type a message without waiting for a turn.
-5. Enter `LOGOUT` at the client. The connection stays open, but chat is blocked until `LOGIN` and `pass` succeed again.
-6. Enter `bye` or `exit` at either terminal to close, including before login and at the password prompt.
+1. At the client, type `LOGIN` and press Enter.
+2. When prompted for a password, enter `pass`. The server replies `Correct Password`. Any wrong password produces `Wrong Password` and closes the connection.
+3. Type `Hello` at the client. The server displays encrypted `050C00091C` and decrypted `Hello`.
+4. Type a reply at the server. The client also displays the encrypted and decrypted text. Either side can type without waiting for the other side's turn.
+5. Type `LOGOUT` at the client. The connection stays open, but messages are rejected until another `LOGIN` and the correct password.
+6. Type `bye` or `exit` at either terminal to close immediately, including before login or while entering a password.
 
-Commands are case sensitive. The maximum input is 1023 bytes per line; spaces are supported. The server accepts one connection per run; restart it after a disconnect. Keep both terminals open: end of console input also closes that endpoint. Both programs retain Milestone 2's localhost address (`127.0.0.1`).
+Commands are case sensitive. Messages can contain spaces and up to 1023 bytes. Both programs connect through `127.0.0.1`. The server handles one client per run; restart it after a disconnect. Closing a terminal or ending its input also closes that endpoint.
 
-The hardcoded shared key is `Milestone3Key`, and the password stored only in the server source is `pass`. The cipher is **repeating-key XOR**, implemented by hand. This is an educational classical cipher; it does not provide modern protection against an active man-in-the-middle. Full limitations are in the report. Plaintext, including the demonstration password, is printed locally as required by the brief.
+## Design and authentication
 
-## Repeat the tests on Linux
+The socket setup follows Milestone 2: `socket`, `bind`, `listen`, and `accept` on the server; `socket` and `connect` on the client. `htons` and `htonl` put port/address values into network byte order. The supplied port must be between 1 and 65535.
 
-After compiling the two programs above:
+The server stores the password `pass` and enforces three states:
 
-```bash
-g++ -std=c++11 -Wall -Wextra -Wpedantic -Werror milestone3/tests/cipher_tests.cpp -o build/milestone3/cipher_tests.out
-python3 milestone3/tests/test_chat.py build/milestone3
+| State | Client input | Server action |
+| --- | --- | --- |
+| Logged out | `LOGIN` | Reply `Password:` and wait for the password. |
+| Logged out | Other input, including `LOGOUT` | Reply `You must LOGIN first`; keep the connection open. |
+| Waiting for password | `pass` | Reply `Correct Password` and allow chat. |
+| Waiting for password | Wrong password | Reply `Wrong Password` and close. |
+| Logged in | Normal message | Display the encrypted and decrypted message. |
+| Logged in | `LOGIN` | Reply `Already logged in`. |
+| Logged in | `LOGOUT` | Reply `Logged out`; block chat without disconnecting. |
+| Any state | `bye` or `exit` | Close immediately. |
+
+The next non-closing line at the password prompt is treated as a password. Only the server decides whether the client is authenticated. Server console messages are also blocked until the client logs in.
+
+`select` watches the connected socket and keyboard together, so receiving does not depend on whose turn it is. On Linux/glibc its declarations are available through the permitted socket headers. Input is read incrementally to keep both sources responsive. `READ_PENDING` means that a complete line/frame has not arrived yet; `READ_READY` means it can be processed. Oversized console lines are discarded, and malformed network frames close the connection.
+
+## Encryption method
+
+The chosen algorithm is **repeating-key XOR**, implemented manually in both source files. The shared hardcoded key is `Milestone3Key`.
+
+```text
+encrypted[i] = plaintext[i] XOR key[i % keyLength]
+plaintext[i] = encrypted[i] XOR key[i % keyLength]
 ```
 
-Python 3 is used only to test the real Linux executables and examine their TCP frames. It is not needed to run the client or server. The harness writes an expected/actual/pass table and terminal transcripts into `build/milestone3/`. GitHub Actions runs the same commands and uploads these files as the `milestone3-test-evidence` artifact.
+XOR reverses itself because `(a XOR b) XOR b = a`. The `%` operator repeats the key when a message is longer than the key. For `Hello`, the calculation is:
 
-**Verified: 35/35 tests passed on Linux**, with all three C++ targets compiling under the strict flags above. See the [successful workflow](https://github.com/omarahmedhal-collab/os-code/actions/runs/47458267216), [actual test table](evidence/test-results.md), and [recorded terminal/TCP evidence](evidence/test-transcript.txt).
+| Plaintext | Plain byte (hex) | Key character | Key byte (hex) | XOR byte (hex) |
+| --- | --- | --- | --- | --- |
+| H | 48 | M | 4D | 05 |
+| e | 65 | i | 69 | 0C |
+| l | 6C | l | 6C | 00 |
+| l | 6C | e | 65 | 09 |
+| o | 6F | s | 73 | 1C |
+
+The cipher bytes are encoded as hexadecimal, giving `050C00091C`. Hexadecimal is an encoding, not the encryption algorithm. It makes encrypted zero bytes safe to transmit in the existing null-terminated message format. A frame contains hexadecimal ciphertext followed by a null byte used only to mark its end.
+
+Every application message is encrypted, including `LOGIN`, the password prompt, the supplied password, authentication responses, `LOGOUT`, chat, and closing commands. `sendMessage` prints the encrypted and decrypted forms, then loops until all bytes are sent. `receiveMessage` assembles the frame, validates the hex, decrypts it, and prints both forms. A 1023-byte message requires 2046 hex characters plus the final terminator. Invalid hex, odd lengths, embedded plaintext nulls, and oversized frames are rejected.
+
+The same helpers are present in each C++ file so each program compiles on its own. Comments explain the buffer checks, XOR operation, partial sends, and input handling.
+
+This is a classical cipher permitted by the coursework. Repeating-key XOR does not provide modern protection against a capable active man-in-the-middle: it has no authentication tag, replay protection, or secure key exchange. Decrypted data, including the demonstration password, is printed locally as required by the task.
+
+## Test table
+
+The checks below use the two compiled programs. Actual results will be recorded after checking this simplified version on Linux.
+
+| Test ID | Test description | Expected output | Actual output | Pass? |
+| --- | --- | --- | --- | --- |
+| T1 | Incorrect password | `Wrong Password`; connection closes. | Pending Linux check. | Pending |
+| T2 | `LOGOUT` before login | `You must LOGIN first`; connection stays open. | Pending Linux check. | Pending |
+| T3 | `Hello` after login | Server prints encrypted `050C00091C` and decrypted `Hello`. | Pending Linux check. | Pending |
+| T4 | Server replies `Welcome` | Client prints encrypted `1A0C00061C190A` and decrypted `Welcome`. | Pending Linux check. | Pending |
+| T5 | `LOGOUT`, then a normal message | `Logged out`, then `You must LOGIN first`. | Pending Linux check. | Pending |
+| T6 | `LOGIN` again after logout | `Correct Password`; chat works on the same connection. | Pending Linux check. | Pending |
+| T7 | Server sends `exit` while client waits | Both programs close without another client message. | Pending Linux check. | Pending |
+| T8 | Client sends `bye` before login | Both programs close without requesting a password. | Pending Linux check. | Pending |
