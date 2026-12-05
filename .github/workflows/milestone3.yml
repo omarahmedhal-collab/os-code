@@ -1,0 +1,35 @@
+name: Milestone 3 Linux checks
+
+on:
+  push:
+    branches: [main, milestone-3]
+    paths: ["milestone3/**/*.cpp", "milestone3/**/*.h", "milestone3/tests/**", ".github/workflows/milestone3.yml"]
+  pull_request:
+    paths: ["milestone3/**/*.cpp", "milestone3/**/*.h", "milestone3/tests/**", ".github/workflows/milestone3.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile using only the permitted C++ headers
+        run: |
+          mkdir -p build/milestone3
+          g++ -std=c++11 -Wall -Wextra -Wpedantic -Werror milestone3/server.cpp -o build/milestone3/server.out
+          g++ -std=c++11 -Wall -Wextra -Wpedantic -Werror milestone3/client.cpp -o build/milestone3/client.out
+          g++ -std=c++11 -Wall -Wextra -Wpedantic -Werror milestone3/tests/cipher_tests.cpp -o build/milestone3/cipher_tests.out
+      - name: Verify cipher and real TCP connections
+        run: python3 milestone3/tests/test_chat.py build/milestone3
+      - name: Save actual test results and terminal evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: milestone3-test-evidence
+          path: |
+            build/milestone3/test-results.md
+            build/milestone3/test-transcript.txt

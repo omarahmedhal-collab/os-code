@@ -1,2 +1,4 @@
 /build/
 /*.out
+/milestone3/*.out
+__pycache__/

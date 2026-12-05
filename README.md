@@ -1,5 +1,10 @@
 # Linux TCP Chat
 
+## Milestones
+
+- **Milestone 2:** the original [client.cpp](client.cpp) and [server.cpp](server.cpp) at the repository root. The instructions below describe this version.
+- **Milestone 3:** the separate [milestone3/](milestone3/README.md) implementation adds symmetric encryption, `LOGIN`, `LOGOUT`, and immediate `bye`/`exit` from either side. See its [report](milestone3/REPORT.md) for the design and test evidence.
+
 A C++ socket programming exercise for a password-protected, two-way terminal chat on Linux. The client connects to `127.0.0.1` on a port supplied at startup.
 
 ## Linux demo
