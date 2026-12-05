@@ -110,7 +110,77 @@ The password and key are hardcoded for coursework. The endpoint logs intentional
 
 The [GitHub Actions workflow](../.github/workflows/milestone3.yml) builds the client, server and C++ cipher tests on Ubuntu with C++11, `-Wall -Wextra -Wpedantic -Werror`. The [integration runner](tests/test_chat.py) launches the real executables, sends independently encrypted TCP frames, inspects received bytes, and checks terminal output and disconnect behavior. It also runs a real compiled client against a real compiled server.
 
-The suite contains 35 cases. Its generated expected/actual/pass table and terminal transcripts are uploaded as `milestone3-test-evidence`. The Linux run and actual results will be recorded here after execution; local syntax/vector checks alone are not treated as proof that the applications compile or communicate.
+**Actual result: all 35 tests passed.** The client, server and C++ cipher tests compiled without warnings under the strict flags above. [Successful Linux run](https://github.com/omarahmedhal-collab/os-code/actions/runs/47458267216) tested source commit `56a638054a1ad2c63c8945910e7728247c6ccb90`.
+
+The downloaded [expected/actual table](evidence/test-results.md) and [terminal/TCP transcript](evidence/test-transcript.txt) are preserved in the repository, in addition to the workflow artifact. The following excerpt is from T23, which ran the actual compiled client against the actual compiled server. Prompt prefixes are omitted here for readability; the original transcript is retained unchanged.
+
+```text
+Server:
+[RX encrypted] 01262B2C3D
+[RX decrypted] LOGIN
+[TX encrypted] 1D081F16041B1D0A5F
+[TX decrypted] Password:
+[RX encrypted] 3D081F16
+[RX decrypted] pass
+[TX encrypted] 0E061E1716171B4E355238160E221B08
+[TX decrypted] Correct Password
+[RX encrypted] 050C00091C
+[RX decrypted] Hello
+Client: Hello
+[TX encrypted] 1A0C00061C190A
+[TX decrypted] Welcome
+
+Client:
+[RX encrypted] 1A0C00061C190A
+[RX decrypted] Welcome
+Server: Welcome
+[RX encrypted] 28110511
+[RX decrypted] exit
+Server: exit
+Chat closed.
+```
+
+### Unit and integration test table
+
+Every actual result below comes from a passing assertion against the real executables, including independent inspection of ciphertext frames. The table is copied from the successful Linux run.
+
+| Test ID | Test description | Expected output | Actual output | Pass? |
+| --- | --- | --- | --- | --- |
+| T1 | Incorrect password | Wrong Password is encrypted; connection closes | Received encrypted Wrong Password, then EOF; server exited normally. | PASS |
+| T2 | LOGOUT before the first LOGIN | You must LOGIN first; same connection remains usable | Received You must LOGIN first; LOGIN/pass succeeded on the same socket. | PASS |
+| T3 | Hello after LOGIN and a server reply | Ciphertext and plaintext printed; both directions encrypted | Hello arrived as 050C00091C; server printed Hello and sent encrypted Welcome. | PASS |
+| T4 | LOGOUT, blocked message, then LOGIN again | Logged out; message rejected; correct login restores chat | Logout blocked Blocked; LOGIN/pass restored chat without reconnecting. | PASS |
+| T5 | Client and server attempt chat before LOGIN | Both chat directions blocked | Client got LOGIN requirement; server console rejected its message; no chat was delivered. | PASS |
+| T6 | Duplicate LOGIN while authenticated | Already logged in; chat remains available | Received Already logged in; the next chat message was accepted. | PASS |
+| T7 | client sends bye: logged out | Immediate closure without waiting for the other operator | client bye closed the connection while logged out; server exited normally. | PASS |
+| T8 | client sends bye: password prompt | Immediate closure without waiting for the other operator | client bye closed the connection while password prompt; server exited normally. | PASS |
+| T9 | client sends bye: logged in | Immediate closure without waiting for the other operator | client bye closed the connection while logged in; server exited normally. | PASS |
+| T10 | client sends bye: after logout | Immediate closure without waiting for the other operator | client bye closed the connection while after logout; server exited normally. | PASS |
+| T11 | client sends exit: logged out | Immediate closure without waiting for the other operator | client exit closed the connection while logged out; server exited normally. | PASS |
+| T12 | client sends exit: password prompt | Immediate closure without waiting for the other operator | client exit closed the connection while password prompt; server exited normally. | PASS |
+| T13 | client sends exit: logged in | Immediate closure without waiting for the other operator | client exit closed the connection while logged in; server exited normally. | PASS |
+| T14 | client sends exit: after logout | Immediate closure without waiting for the other operator | client exit closed the connection while after logout; server exited normally. | PASS |
+| T15 | server sends bye: logged out | Immediate closure without waiting for the other operator | server bye closed the connection while logged out; server exited normally. | PASS |
+| T16 | server sends bye: password prompt | Immediate closure without waiting for the other operator | server bye closed the connection while password prompt; server exited normally. | PASS |
+| T17 | server sends bye: logged in | Immediate closure without waiting for the other operator | server bye closed the connection while logged in; server exited normally. | PASS |
+| T18 | server sends bye: after logout | Immediate closure without waiting for the other operator | server bye closed the connection while after logout; server exited normally. | PASS |
+| T19 | server sends exit: logged out | Immediate closure without waiting for the other operator | server exit closed the connection while logged out; server exited normally. | PASS |
+| T20 | server sends exit: password prompt | Immediate closure without waiting for the other operator | server exit closed the connection while password prompt; server exited normally. | PASS |
+| T21 | server sends exit: logged in | Immediate closure without waiting for the other operator | server exit closed the connection while logged in; server exited normally. | PASS |
+| T22 | server sends exit: after logout | Immediate closure without waiting for the other operator | server exit closed the connection while after logout; server exited normally. | PASS |
+| T23 | Actual client and server conversation | LOGIN, Hello and Welcome work; server exit closes idle client | Both compiled programs logged in and exchanged encrypted messages; exit closed the idle client. | PASS |
+| T24 | Fragmented and coalesced TCP frames | Partial frames reassembled; consecutive frames decoded individually | Byte-by-byte LOGIN succeeded; combined pass/First/Second frames were processed separately. | PASS |
+| T25 | 1023-byte message in each direction | Full buffer boundary works without truncation | Exactly 1023 plaintext bytes / 2046 hex digits were accepted in each direction. | PASS |
+| T26 | Odd-length encrypted frame | Malformed frame rejected; connection closes | Server printed Invalid encrypted frame. and closed without accepting a chat message. | PASS |
+| T27 | Non-hex encrypted frame | Malformed frame rejected; connection closes | Server printed Invalid encrypted frame. and closed without accepting a chat message. | PASS |
+| T28 | Unencrypted LOGIN attempt | Malformed frame rejected; connection closes | Server printed Invalid encrypted frame. and closed without accepting a chat message. | PASS |
+| T29 | Oversized encrypted frame | Malformed frame rejected; connection closes | Server printed Encrypted frame is too long. and closed without accepting a chat message. | PASS |
+| T30 | Decrypted embedded null | Malformed frame rejected; connection closes | Server printed Invalid encrypted frame. and closed without accepting a chat message. | PASS |
+| T31 | Server exit during an incomplete incoming frame | Keyboard remains responsive; encrypted exit closes connection | Server sent encrypted exit and terminated while the incoming frame was incomplete. | PASS |
+| T32 | Client and server reject oversized console lines | 1024-byte lines discarded; following valid input still works | Both consoles rejected 1024-byte input; subsequent login, reply and bye worked. | PASS |
+| T33 | Port argument validation | Missing, empty, malformed and out-of-range ports rejected | All 14 invalid argument combinations returned status 1 with a diagnostic. | PASS |
+| T34 | Abrupt disconnect in a partial frame | Server closes cleanly without processing incomplete plaintext | EOF in an unfinished frame closed the server cleanly; no partial message was accepted. | PASS |
+| T35 | C++ cipher unit checks | Known vectors, byte values, buffer limits and invalid inputs pass | Cipher tests passed: known vectors, boundaries, invalid hex, all byte values. | PASS |
 
 ## 6. Discussion preparation
 

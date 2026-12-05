@@ -65,3 +65,5 @@ python3 milestone3/tests/test_chat.py build/milestone3
 ```
 
 Python 3 is used only to test the real Linux executables and examine their TCP frames. It is not needed to run the client or server. The harness writes an expected/actual/pass table and terminal transcripts into `build/milestone3/`. GitHub Actions runs the same commands and uploads these files as the `milestone3-test-evidence` artifact.
+
+**Verified: 35/35 tests passed on Linux**, with all three C++ targets compiling under the strict flags above. See the [successful workflow](https://github.com/omarahmedhal-collab/os-code/actions/runs/47458267216), [actual test table](evidence/test-results.md), and [recorded terminal/TCP evidence](evidence/test-transcript.txt).
