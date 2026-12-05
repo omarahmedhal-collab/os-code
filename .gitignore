@@ -1,4 +1,4 @@
 /build/
 /*.out
-/milestone3/client
-/milestone3/server
+/client
+/server
