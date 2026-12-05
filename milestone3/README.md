@@ -102,15 +102,31 @@ This is a classical cipher permitted by the coursework. Repeating-key XOR does n
 
 ## Test table
 
-The checks below use the two compiled programs. Actual results will be recorded after checking this simplified version on Linux.
+Both standalone files compiled on Linux using exactly `g++ server.cpp -o server` and `g++ client.cpp -o client`. All eight checks below passed using the actual compiled client and server. The [Linux check output](https://github.com/omarahmedhal-collab/os-code/actions/runs/47459336597) records their terminal output.
 
 | Test ID | Test description | Expected output | Actual output | Pass? |
 | --- | --- | --- | --- | --- |
-| T1 | Incorrect password | `Wrong Password`; connection closes. | Pending Linux check. | Pending |
-| T2 | `LOGOUT` before login | `You must LOGIN first`; connection stays open. | Pending Linux check. | Pending |
-| T3 | `Hello` after login | Server prints encrypted `050C00091C` and decrypted `Hello`. | Pending Linux check. | Pending |
-| T4 | Server replies `Welcome` | Client prints encrypted `1A0C00061C190A` and decrypted `Welcome`. | Pending Linux check. | Pending |
-| T5 | `LOGOUT`, then a normal message | `Logged out`, then `You must LOGIN first`. | Pending Linux check. | Pending |
-| T6 | `LOGIN` again after logout | `Correct Password`; chat works on the same connection. | Pending Linux check. | Pending |
-| T7 | Server sends `exit` while client waits | Both programs close without another client message. | Pending Linux check. | Pending |
-| T8 | Client sends `bye` before login | Both programs close without requesting a password. | Pending Linux check. | Pending |
+| T1 | Incorrect password | `Wrong Password`; connection closes. | Client printed `Wrong Password`; both programs printed `Chat closed.` | PASS |
+| T2 | `LOGOUT` before login | `You must LOGIN first`; connection stays open. | Client printed `You must LOGIN first`; the subsequent login succeeded without reconnecting. | PASS |
+| T3 | `Hello` after login | Server prints encrypted `050C00091C` and decrypted `Hello`. | Server printed `[RX encrypted] 050C00091C`, `[RX decrypted] Hello`, and `Client: Hello`. | PASS |
+| T4 | Server replies `Welcome` | Client prints encrypted `1A0C00061C190A` and decrypted `Welcome`. | Client printed `[RX encrypted] 1A0C00061C190A`, `[RX decrypted] Welcome`, and `Server: Welcome`. | PASS |
+| T5 | `LOGOUT`, then a normal message | `Logged out`, then `You must LOGIN first`. | Client received `Logged out`; its next message received `You must LOGIN first`. | PASS |
+| T6 | `LOGIN` again after logout | `Correct Password`; chat works on the same connection. | Client received a second `Correct Password`; server displayed `Client: Restored` on the same connection. | PASS |
+| T7 | Server sends `exit` while client waits | Both programs close without another client message. | Server sent `exit`; the idle client and server both printed `Chat closed.` | PASS |
+| T8 | Client sends `bye` before login | Both programs close without requesting a password. | Client sent `bye`; both programs printed `Chat closed.` | PASS |
+
+An excerpt of the successful message exchange, with prompt prefixes omitted:
+
+```text
+Server:
+[RX encrypted] 050C00091C
+[RX decrypted] Hello
+Client: Hello
+[TX encrypted] 1A0C00061C190A
+[TX decrypted] Welcome
+
+Client:
+[RX encrypted] 1A0C00061C190A
+[RX decrypted] Welcome
+Server: Welcome
+```
